@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cluster Explorer | BDDM Session 6</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .k-btn { transition: all 0.15s ease; }
+    .k-btn.active { background: #E07A5F; color: white; border-color: #E07A5F; }
+    #interpretationBox { transition: background-color 0.3s ease, border-color 0.3s ease; }
+    .cluster-card { transition: all 0.2s ease; }
+    .sil-good { color: #166534; background: #dcfce7; }
+    .sil-ok { color: #92400e; background: #fef3c7; }
+    .sil-weak { color: #991b1b; background: #fee2e2; }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col">
+  <!-- Navigation -->
+  <nav class="bg-white shadow-sm border-b border-gray-200">
+    <div class="max-w-7xl mx-auto px-4 py-3">
+      <div class="flex flex-wrap items-center gap-4">
+        <span class="font-bold text-gray-800">Session 6 Tools</span>
+        <div class="flex flex-wrap gap-2 text-sm">
+          <a href="index.html" class="px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 transition">Home</a>
+          <a href="cluster-explorer.html" class="px-3 py-1 rounded-full text-white font-medium" style="background:#1E3A5F;">Cluster Explorer</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-7xl mx-auto p-4 flex-1">
+    <!-- Header -->
+    <div class="bg-white rounded-lg shadow-sm p-4 mb-4">
+      <h1 class="text-2xl font-bold text-gray-800 mb-1">Cluster Explorer</h1>
+      <p class="text-gray-600">See how k-means clustering groups hotel guests into segments. Change k, switch axes, and watch the algorithm find patterns in the data.</p>
+    </div>
+
+    <!-- Activity Box -->
+    <div class="bg-blue-50 border-2 border-blue-300 rounded-lg shadow-sm p-5 mb-4">
+      <h2 class="text-lg font-bold text-blue-800 mb-3 flex items-center gap-2">
+        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        Activity: How many guest segments does this hotel really have?
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm text-blue-900">
+        <div class="flex gap-3">
+          <span class="flex-shrink-0 w-7 h-7 rounded-full bg-blue-200 text-blue-800 font-bold flex items-center justify-center text-sm">1</span>
+          <p><strong>Look at the scatter plot</strong> with k=4. Each color is a cluster. Do the 4 groups look natural?</p>
+        </div>
+        <div class="flex gap-3">
+          <span class="flex-shrink-0 w-7 h-7 rounded-full bg-blue-200 text-blue-800 font-bold flex items-center justify-center text-sm">2</span>
+          <p><strong>Change k to 2.</strong> Watch the clusters merge. What distinction is lost?</p>
+        </div>
+        <div class="flex gap-3">
+          <span class="flex-shrink-0 w-7 h-7 rounded-full bg-blue-200 text-blue-800 font-bold flex items-center justify-center text-sm">3</span>
+          <p><strong>Increase k to 7.</strong> Are all clusters meaningful, or are some splitting a natural group?</p>
+        </div>
+        <div class="flex gap-3">
+          <span class="flex-shrink-0 w-7 h-7 rounded-full bg-blue-200 text-blue-800 font-bold flex items-center justify-center text-sm">4</span>
+          <p><strong>Check the Elbow Plot</strong> on the right. Where does the curve bend? Does that match what you see?</p>
+        </div>
+        <div class="flex gap-3 md:col-span-2">
+          <span class="flex-shrink-0 w-7 h-7 rounded-full bg-blue-200 text-blue-800 font-bold flex items-center justify-center text-sm">5</span>
+          <p><strong>Pick the k YOU would recommend</strong> to a hotel marketing director. Read the interpretation panel for guidance.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- LEFT: Controls -->
+      <div class="lg:col-span-3 space-y-3">
+        <!-- Context -->
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <h3 class="text-sm font-semibold text-gray-700 mb-2">Dataset</h3>
+          <p class="text-sm text-gray-600"><strong>200 hotel guests</strong> from a luxury city hotel, described by 5 behavioral variables.</p>
+          <p class="text-xs text-gray-400 mt-2">The algorithm clusters on ALL 5 variables simultaneously. The scatter plot shows only the 2 you select.</p>
+        </div>
+
+        <!-- k Selection -->
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <h3 class="text-sm font-semibold text-gray-700 mb-2">Number of Clusters (k)</h3>
+          <p class="text-xs text-gray-500 mb-3">How many groups should the algorithm find?</p>
+          <div class="grid grid-cols-7 gap-1">
+            <button onclick="setK(2)" id="k2" class="k-btn text-sm font-bold py-2 rounded-lg border-2 border-gray-200 hover:border-orange-300">2</button>
+            <button onclick="setK(3)" id="k3" class="k-btn text-sm font-bold py-2 rounded-lg border-2 border-gray-200 hover:border-orange-300">3</button>
+            <button onclick="setK(4)" id="k4" class="k-btn text-sm font-bold py-2 rounded-lg border-2 border-gray-200 hover:border-orange-300 active">4</button>
+            <button onclick="setK(5)" id="k5" class="k-btn text-sm font-bold py-2 rounded-lg border-2 border-gray-200 hover:border-orange-300">5</button>
+            <button onclick="setK(6)" id="k6" class="k-btn text-sm font-bold py-2 rounded-lg border-2 border-gray-200 hover:border-orange-300">6</button>
+            <button onclick="setK(7)" id="k7" class="k-btn text-sm font-bold py-2 rounded-lg border-2 border-gray-200 hover:border-orange-300">7</button>
+            <button onclick="setK(8)" id="k8" class="k-btn text-sm font-bold py-2 rounded-lg border-2 border-gray-200 hover:border-orange-300">8</button>
+          </div>
+        </div>
+
+        <!-- Run Button -->
+        <button onclick="runClustering()" id="runBtn" class="w-full py-3 rounded-lg text-white font-bold text-sm shadow-md hover:shadow-lg transition" style="background:#E07A5F;">
+          ▶ Run K-Means
+        </button>
+
+        <!-- Axis Selectors -->
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <h3 class="text-sm font-semibold text-gray-700 mb-2">Plot Axes</h3>
+          <label class="block text-xs text-gray-500 mb-1">X-axis</label>
+          <select id="xAxis" onchange="updateScatter()" class="w-full text-sm border rounded-lg p-2 mb-2">
+            <option value="0" selected>Avg Spend Per Night (€)</option>
+            <option value="1">Number of Stays</option>
+            <option value="2">Days Since Last Stay</option>
+            <option value="3">Satisfaction Score</option>
+            <option value="4">Booking Lead Time (days)</option>
+          </select>
+          <label class="block text-xs text-gray-500 mb-1">Y-axis</label>
+          <select id="yAxis" onchange="updateScatter()" class="w-full text-sm border rounded-lg p-2">
+            <option value="0">Avg Spend Per Night (€)</option>
+            <option value="1" selected>Number of Stays</option>
+            <option value="2">Days Since Last Stay</option>
+            <option value="3">Satisfaction Score</option>
+            <option value="4">Booking Lead Time (days)</option>
+          </select>
+        </div>
+
+        <!-- Cluster Summary Cards -->
+        <div id="clusterCards" class="space-y-1"></div>
+      </div>
+
+      <!-- CENTER: Scatter Chart -->
+      <div class="lg:col-span-5 space-y-3">
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <h3 class="text-sm font-semibold text-gray-700 mb-2">Guest Segments</h3>
+          <div style="height: 430px;">
+            <canvas id="scatterChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Metrics + Interpretation -->
+      <div class="lg:col-span-4 space-y-3">
+        <!-- Elbow Chart -->
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <h3 class="text-sm font-semibold text-gray-700 mb-1">Elbow Plot</h3>
+          <p class="text-xs text-gray-400 mb-2">Within-Cluster Sum of Squares (WCSS) vs. k — look for the bend</p>
+          <div style="height: 180px;">
+            <canvas id="elbowChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Silhouette Score -->
+        <div class="bg-white rounded-lg shadow-sm p-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-gray-700">Silhouette Score</h3>
+              <p class="text-xs text-gray-400">How well-separated are the clusters?</p>
+            </div>
+            <div class="text-right">
+              <span id="silScore" class="text-2xl font-bold font-mono px-3 py-1 rounded-lg sil-ok">--</span>
+              <p id="silLabel" class="text-xs mt-1 font-medium text-gray-500">--</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Interpretation -->
+        <div class="rounded-xl shadow-md p-5 border-2" id="interpretationBox" style="border-color: #1E3A5F; background-color: #f0f4f8;">
+          <h3 class="text-base font-bold mb-2 flex items-center gap-2" id="interpTitle" style="color: #1E3A5F;">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Interpretation
+          </h3>
+          <p class="text-sm leading-relaxed" id="interpText" style="color: #1e3a5f;">Loading...</p>
+        </div>
+
+        <!-- Key Terms -->
+        <div class="bg-white rounded-lg shadow-sm p-4">
+          <h3 class="text-sm font-semibold text-gray-700 mb-2">Key Terms</h3>
+          <div class="text-xs text-gray-600 space-y-2">
+            <div>
+              <p class="font-semibold text-gray-800">Centroid</p>
+              <p>The "average guest" of a cluster — the mean value of every variable for guests in that group. Shown as a large ✕ on the scatter plot.</p>
+            </div>
+            <div>
+              <p class="font-semibold text-gray-800">WCSS (Within-Cluster Sum of Squares)</p>
+              <p>Total distance of every guest to their cluster's centroid. Lower = tighter clusters. Always decreases as k increases.</p>
+            </div>
+            <div>
+              <p class="font-semibold text-gray-800">Silhouette Score</p>
+              <p>Measures how similar a guest is to their own cluster vs. the nearest other cluster. Ranges from -1 to +1. Higher = better separation. Above 0.5 is strong; below 0.25 is weak.</p>
+            </div>
+            <div>
+              <p class="font-semibold text-gray-800">K-Means++</p>
+              <p>A smarter way to pick starting centroids. Instead of random, it spreads them apart — producing more stable, consistent results.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-gray-100 border-t text-center text-xs text-gray-500 py-3 mt-6">
+    BDDM &bull; Session 6: Customer Segmentation &bull; Alba Graduate Business School
+  </footer>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA: 200 synthetic hotel guests (4 archetypes + noise)
+// ═══════════════════════════════════════════════════════
+
+// Seeded PRNG for reproducible data
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function seededGaussian(rng) {
+  let u, v, s;
+  do { u = rng() * 2 - 1; v = rng() * 2 - 1; s = u * u + v * v; } while (s >= 1 || s === 0);
+  return u * Math.sqrt(-2 * Math.log(s) / s);
+}
+
+const rng = mulberry32(60226); // Session 6 seed
+
+const VAR_NAMES = ['Avg Spend Per Night (€)', 'Number of Stays', 'Days Since Last Stay', 'Satisfaction Score', 'Booking Lead Time (days)'];
+const VAR_SHORT = ['Spend', 'Stays', 'Recency', 'Satisfaction', 'Lead Time'];
+
+// Archetype definitions: [mean, stddev] for each of 5 variables
+const ARCHETYPES = [
+  // Budget Regulars: low spend, high freq, low recency, moderate sat, short lead
+  { name: 'Budget Regulars',   n: 50, params: [[95, 18],  [15, 4],  [45, 25],  [3.5, 0.5], [12, 7]] },
+  // Premium Leisure: high spend, low freq, high recency, high sat, long lead
+  { name: 'Premium Leisure',   n: 50, params: [[280, 35], [3, 1.5], [400, 120], [4.5, 0.3], [85, 20]] },
+  // Corporate Midweek: mid-high spend, mid freq, low recency, low sat, short lead
+  { name: 'Corporate Midweek', n: 50, params: [[200, 30], [9, 3],   [60, 30],   [2.8, 0.6], [8, 5]] },
+  // Occasional Tourists: mid spend, very low freq, high recency, mid sat, long lead
+  { name: 'Occasional Tourists', n: 50, params: [[155, 25], [2, 1],  [450, 100], [3.8, 0.4], [65, 18]] },
+];
+
+// Clamp helpers
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// Generate guest data
+const GUESTS = [];
+for (const arch of ARCHETYPES) {
+  for (let i = 0; i < arch.n; i++) {
+    const g = [];
+    for (let v = 0; v < 5; v++) {
+      const [mu, sd] = arch.params[v];
+      let val = mu + seededGaussian(rng) * sd;
+      // Clamp to realistic ranges
+      if (v === 0) val = clamp(val, 50, 400);      // spend
+      if (v === 1) val = clamp(Math.round(val), 1, 30); // stays (integer)
+      if (v === 2) val = clamp(Math.round(val), 5, 800); // recency (integer)
+      if (v === 3) val = clamp(Math.round(val * 10) / 10, 1.0, 5.0); // satisfaction (1 decimal)
+      if (v === 4) val = clamp(Math.round(val), 1, 150); // lead time (integer)
+      g.push(val);
+    }
+    GUESTS.push(g);
+  }
+}
+const N = GUESTS.length;
+
+// ═══════════════════════════════════════════════════════
+// STANDARDIZATION
+// ═══════════════════════════════════════════════════════
+
+const means = [], stds = [];
+for (let v = 0; v < 5; v++) {
+  const col = GUESTS.map(g => g[v]);
+  const m = col.reduce((a, b) => a + b, 0) / N;
+  const s = Math.sqrt(col.reduce((a, b) => a + (b - m) ** 2, 0) / N);
+  means.push(m);
+  stds.push(s);
+}
+
+function standardize(guest) {
+  return guest.map((v, i) => (v - means[i]) / stds[i]);
+}
+
+const Z_GUESTS = GUESTS.map(standardize);
+
+// ═══════════════════════════════════════════════════════
+// K-MEANS IMPLEMENTATION
+// ═══════════════════════════════════════════════════════
+
+function euclidean(a, b) {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += (a[i] - b[i]) ** 2;
+  return sum; // squared distance (no sqrt needed for comparisons)
+}
+
+function euclideanDist(a, b) {
+  return Math.sqrt(euclidean(a, b));
+}
+
+// K-Means++ initialization
+function kmeansppInit(data, k) {
+  const centroids = [];
+  // First centroid: random
+  centroids.push([...data[Math.floor(Math.random() * data.length)]]);
+
+  for (let c = 1; c < k; c++) {
+    // Compute distances to nearest centroid
+    const dists = data.map(point => {
+      let minD = Infinity;
+      for (const cent of centroids) minD = Math.min(minD, euclidean(point, cent));
+      return minD;
+    });
+    const totalDist = dists.reduce((a, b) => a + b, 0);
+    // Weighted random selection
+    let r = Math.random() * totalDist;
+    for (let i = 0; i < data.length; i++) {
+      r -= dists[i];
+      if (r <= 0) { centroids.push([...data[i]]); break; }
+    }
+    if (centroids.length <= c) centroids.push([...data[Math.floor(Math.random() * data.length)]]);
+  }
+  return centroids;
+}
+
+function runKMeans(data, k, maxIter = 100) {
+  const dim = data[0].length;
+  let centroids = kmeansppInit(data, k);
+  let assignments = new Array(data.length).fill(0);
+
+  for (let iter = 0; iter < maxIter; iter++) {
+    // Assign
+    let changed = false;
+    for (let i = 0; i < data.length; i++) {
+      let bestC = 0, bestD = Infinity;
+      for (let c = 0; c < k; c++) {
+        const d = euclidean(data[i], centroids[c]);
+        if (d < bestD) { bestD = d; bestC = c; }
+      }
+      if (assignments[i] !== bestC) changed = true;
+      assignments[i] = bestC;
+    }
+    if (!changed) break;
+
+    // Update centroids
+    const newCentroids = Array.from({ length: k }, () => new Array(dim).fill(0));
+    const counts = new Array(k).fill(0);
+    for (let i = 0; i < data.length; i++) {
+      const c = assignments[i];
+      counts[c]++;
+      for (let d = 0; d < dim; d++) newCentroids[c][d] += data[i][d];
+    }
+    for (let c = 0; c < k; c++) {
+      if (counts[c] === 0) {
+        // Empty cluster: reinitialize to random point
+        newCentroids[c] = [...data[Math.floor(Math.random() * data.length)]];
+      } else {
+        for (let d = 0; d < dim; d++) newCentroids[c][d] /= counts[c];
+      }
+    }
+    centroids = newCentroids;
+  }
+
+  // Compute WCSS
+  let wcss = 0;
+  for (let i = 0; i < data.length; i++) {
+    wcss += euclidean(data[i], centroids[assignments[i]]);
+  }
+
+  return { assignments, centroids, wcss };
+}
+
+function bestOfRuns(data, k, runs = 5) {
+  let best = null;
+  for (let r = 0; r < runs; r++) {
+    const result = runKMeans(data, k);
+    if (!best || result.wcss < best.wcss) best = result;
+  }
+  return best;
+}
+
+// ═══════════════════════════════════════════════════════
+// SILHOUETTE SCORE
+// ═══════════════════════════════════════════════════════
+
+function computeSilhouette(data, assignments, k) {
+  if (k <= 1 || k >= data.length) return 0;
+
+  const clusterIndices = Array.from({ length: k }, () => []);
+  for (let i = 0; i < data.length; i++) clusterIndices[assignments[i]].push(i);
+
+  // Check for empty clusters
+  if (clusterIndices.some(c => c.length === 0)) return 0;
+
+  let totalSil = 0;
+  for (let i = 0; i < data.length; i++) {
+    const ci = assignments[i];
+    const myCluster = clusterIndices[ci];
+
+    // a(i) = avg distance to own cluster
+    let a = 0;
+    if (myCluster.length > 1) {
+      for (const j of myCluster) {
+        if (j !== i) a += euclideanDist(data[i], data[j]);
+      }
+      a /= (myCluster.length - 1);
+    }
+
+    // b(i) = min avg distance to other clusters
+    let b = Infinity;
+    for (let c = 0; c < k; c++) {
+      if (c === ci) continue;
+      let avgD = 0;
+      for (const j of clusterIndices[c]) avgD += euclideanDist(data[i], data[j]);
+      avgD /= clusterIndices[c].length;
+      b = Math.min(b, avgD);
+    }
+
+    const sil = (b - a) / Math.max(a, b);
+    totalSil += sil;
+  }
+  return totalSil / data.length;
+}
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+
+let currentK = 4;
+const allResults = {}; // k -> { assignments, centroids, wcss, silhouette }
+
+// Pre-compute for all k values
+function precompute() {
+  for (let k = 2; k <= 8; k++) {
+    const result = bestOfRuns(Z_GUESTS, k, 5);
+    result.silhouette = computeSilhouette(Z_GUESTS, result.assignments, k);
+    // Compute raw centroids (unstandardized) for display
+    result.rawCentroids = result.centroids.map(c =>
+      c.map((v, i) => v * stds[i] + means[i])
+    );
+    // Compute cluster sizes
+    result.sizes = new Array(k).fill(0);
+    for (const a of result.assignments) result.sizes[a]++;
+    allResults[k] = result;
+  }
+}
+
+precompute();
+
+// ═══════════════════════════════════════════════════════
+// CLUSTER COLORS (colorblind-friendly)
+// ═══════════════════════════════════════════════════════
+
+const CLUSTER_COLORS = [
+  'rgba(59, 130, 246, 0.75)',   // blue
+  'rgba(239, 68, 68, 0.75)',    // red
+  'rgba(34, 197, 94, 0.75)',    // green
+  'rgba(249, 115, 22, 0.75)',   // orange
+  'rgba(139, 92, 246, 0.75)',   // purple
+  'rgba(236, 72, 153, 0.75)',   // pink
+  'rgba(20, 184, 166, 0.75)',   // teal
+  'rgba(245, 158, 11, 0.75)',   // amber
+];
+
+const CLUSTER_BORDERS = [
+  'rgb(37, 99, 235)',
+  'rgb(220, 38, 38)',
+  'rgb(22, 163, 74)',
+  'rgb(234, 88, 12)',
+  'rgb(124, 58, 237)',
+  'rgb(219, 39, 119)',
+  'rgb(13, 148, 136)',
+  'rgb(217, 119, 6)',
+];
+
+const CLUSTER_SOLID = [
+  'rgb(59, 130, 246)',
+  'rgb(239, 68, 68)',
+  'rgb(34, 197, 94)',
+  'rgb(249, 115, 22)',
+  'rgb(139, 92, 246)',
+  'rgb(236, 72, 153)',
+  'rgb(20, 184, 166)',
+  'rgb(245, 158, 11)',
+];
+
+// ═══════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════
+
+// --- Scatter Chart ---
+const scatterCtx = document.getElementById('scatterChart').getContext('2d');
+let scatterChart = null;
+
+function buildScatterData() {
+  const result = allResults[currentK];
+  const xIdx = parseInt(document.getElementById('xAxis').value);
+  const yIdx = parseInt(document.getElementById('yAxis').value);
+
+  const datasets = [];
+
+  // Points by cluster
+  for (let c = 0; c < currentK; c++) {
+    const points = [];
+    for (let i = 0; i < N; i++) {
+      if (result.assignments[i] === c) {
+        points.push({ x: GUESTS[i][xIdx], y: GUESTS[i][yIdx] });
+      }
+    }
+    datasets.push({
+      label: 'Cluster ' + (c + 1),
+      data: points,
+      backgroundColor: CLUSTER_COLORS[c],
+      borderColor: CLUSTER_BORDERS[c],
+      borderWidth: 2,
+      pointRadius: 7,
+      pointHoverRadius: 10,
+      order: 2,
+    });
+  }
+
+  // Centroids
+  const centroidPoints = result.rawCentroids.map((c, i) => ({
+    x: c[xIdx], y: c[yIdx],
+    backgroundColor: CLUSTER_BORDERS[i],
+    borderColor: '#1E3A5F',
+  }));
+
+  datasets.push({
+    label: 'Centroids',
+    data: centroidPoints,
+    backgroundColor: centroidPoints.map(p => p.backgroundColor),
+    borderColor: '#1E3A5F',
+    borderWidth: 3,
+    pointRadius: 14,
+    pointHoverRadius: 16,
+    pointStyle: 'crossRot',
+    order: 1,
+  });
+
+  return { datasets };
+}
+
+function createScatterChart() {
+  if (scatterChart) scatterChart.destroy();
+  const xIdx = parseInt(document.getElementById('xAxis').value);
+  const yIdx = parseInt(document.getElementById('yAxis').value);
+
+  scatterChart = new Chart(scatterCtx, {
+    type: 'scatter',
+    data: buildScatterData(),
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 400 },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { usePointStyle: true, font: { size: 12 }, padding: 12 },
+        },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              const xName = VAR_SHORT[xIdx];
+              const yName = VAR_SHORT[yIdx];
+              return ctx.dataset.label + ': ' + xName + '=' + ctx.parsed.x.toFixed(1) + ', ' + yName + '=' + ctx.parsed.y.toFixed(1);
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: VAR_NAMES[xIdx], font: { size: 13, weight: 'bold' } },
+          ticks: { font: { size: 11 } },
+        },
+        y: {
+          title: { display: true, text: VAR_NAMES[yIdx], font: { size: 13, weight: 'bold' } },
+          ticks: { font: { size: 11 } },
+        }
+      }
+    }
+  });
+}
+
+// --- Elbow Chart ---
+const elbowCtx = document.getElementById('elbowChart').getContext('2d');
+
+function buildElbowData() {
+  const ks = [2, 3, 4, 5, 6, 7, 8];
+  const wcssValues = ks.map(k => allResults[k].wcss);
+  const pointRadii = ks.map(k => k === currentK ? 10 : 4);
+  const pointBgs = ks.map(k => k === currentK ? '#E07A5F' : 'rgb(59, 130, 246)');
+
+  return {
+    labels: ks,
+    datasets: [{
+      label: 'WCSS',
+      data: wcssValues,
+      borderColor: 'rgb(59, 130, 246)',
+      backgroundColor: pointBgs,
+      borderWidth: 3,
+      pointRadius: pointRadii,
+      pointHoverRadius: 10,
+      tension: 0.2,
+      fill: false,
+    }]
+  };
+}
+
+const elbowChart = new Chart(elbowCtx, {
+  type: 'line',
+  data: buildElbowData(),
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: function(ctx) { return 'k=' + ctx.label + ': WCSS=' + Math.round(ctx.parsed.y); }
+        }
+      }
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'Number of Clusters (k)', font: { size: 11 } },
+        ticks: { font: { size: 11 } },
+      },
+      y: {
+        title: { display: true, text: 'WCSS', font: { size: 11 } },
+        ticks: { font: { size: 10 } },
+      }
+    }
+  }
+});
+
+// ═══════════════════════════════════════════════════════
+// UPDATE FUNCTIONS
+// ═══════════════════════════════════════════════════════
+
+function updateScatter() {
+  createScatterChart();
+}
+
+function updateElbow() {
+  const data = buildElbowData();
+  elbowChart.data = data;
+  elbowChart.update();
+}
+
+function updateSilhouette() {
+  const sil = allResults[currentK].silhouette;
+  const el = document.getElementById('silScore');
+  const label = document.getElementById('silLabel');
+  el.textContent = sil.toFixed(3);
+
+  el.className = 'text-2xl font-bold font-mono px-3 py-1 rounded-lg';
+  if (sil >= 0.5) {
+    el.classList.add('sil-good');
+    label.textContent = 'Strong separation';
+    label.className = 'text-xs mt-1 font-medium text-green-700';
+  } else if (sil >= 0.25) {
+    el.classList.add('sil-ok');
+    label.textContent = 'Reasonable separation';
+    label.className = 'text-xs mt-1 font-medium text-amber-700';
+  } else {
+    el.classList.add('sil-weak');
+    label.textContent = 'Weak / overlapping';
+    label.className = 'text-xs mt-1 font-medium text-red-700';
+  }
+}
+
+function updateClusterCards() {
+  const result = allResults[currentK];
+  const container = document.getElementById('clusterCards');
+  let html = '';
+  for (let c = 0; c < currentK; c++) {
+    const rc = result.rawCentroids[c];
+    // Find the standout variable (largest absolute z-score)
+    const zc = result.centroids[c];
+    let maxZIdx = 0, maxZVal = 0;
+    for (let v = 0; v < 5; v++) {
+      if (Math.abs(zc[v]) > maxZVal) { maxZVal = Math.abs(zc[v]); maxZIdx = v; }
+    }
+    const direction = zc[maxZIdx] > 0 ? 'High' : 'Low';
+    const trait = direction + ' ' + VAR_SHORT[maxZIdx];
+
+    html += `<div class="cluster-card rounded-lg p-2 border-l-4 bg-white shadow-sm" style="border-left-color: ${CLUSTER_SOLID[c]}">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold" style="color:${CLUSTER_BORDERS[c]}">Cluster ${c + 1}</span>
+        <span class="text-xs text-gray-500">${result.sizes[c]} guests</span>
+      </div>
+      <p class="text-xs text-gray-600 mt-0.5">${trait}</p>
+    </div>`;
+  }
+  container.innerHTML = html;
+}
+
+function updateInterpretation() {
+  const result = allResults[currentK];
+  const box = document.getElementById('interpretationBox');
+  const title = document.getElementById('interpTitle');
+  const text = document.getElementById('interpText');
+  const sil = result.silhouette;
+  const sizes = result.sizes;
+  const minSize = Math.min(...sizes);
+  const maxSize = Math.max(...sizes);
+
+  let parts = [];
+
+  // k-specific commentary
+  if (currentK === 2) {
+    box.style.borderColor = '#f59e0b';
+    box.style.backgroundColor = '#fffbeb';
+    title.style.color = '#92400e';
+    parts.push('<strong>Only 2 groups.</strong> This is almost certainly too coarse — you\'re merging guests with very different behaviors into the same segment. A hotel marketing director can\'t design targeted campaigns for just 2 groups.');
+  } else if (currentK === 3) {
+    box.style.borderColor = '#3b82f6';
+    box.style.backgroundColor = '#eff6ff';
+    title.style.color = '#1e40af';
+    parts.push('<strong>3 clusters.</strong> Simpler than 4, but check: is the algorithm merging two groups that should be separate? Compare this to k=4 — if a meaningful distinction disappears, k=3 is too few.');
+  } else if (currentK === 4) {
+    box.style.borderColor = '#166534';
+    box.style.backgroundColor = '#f0fdf4';
+    title.style.color = '#166534';
+    parts.push('<strong>4 clusters — the sweet spot for this data.</strong> The elbow plot bends here, and each cluster has a distinct behavioral profile. This is a good balance between detail and actionability.');
+  } else if (currentK === 5) {
+    box.style.borderColor = '#3b82f6';
+    box.style.backgroundColor = '#eff6ff';
+    title.style.color = '#1e40af';
+    parts.push('<strong>5 clusters.</strong> One more than the elbow suggests. Check the scatter plot: is the 5th cluster genuinely different, or is the algorithm splitting a natural group?');
+  } else if (currentK >= 6 && currentK <= 8) {
+    box.style.borderColor = '#dc2626';
+    box.style.backgroundColor = '#fef2f2';
+    title.style.color = '#991b1b';
+    parts.push(`<strong>${currentK} clusters — likely too many.</strong> More clusters ≠ better. Look at the scatter plot: some groups overlap heavily. Each cluster needs to be actionable — can a marketing director really design ${currentK} different campaigns?`);
+  }
+
+  // Cluster sizes
+  const sizeStr = sizes.map((s, i) => `Cluster ${i + 1}: ${s}`).join(' &nbsp;|&nbsp; ');
+  parts.push(`<strong>Sizes:</strong> ${sizeStr}`);
+
+  if (minSize < 15) {
+    parts.push(`⚠️ <span style="color:#dc2626">Cluster ${sizes.indexOf(minSize) + 1} has only ${minSize} guests — too small to be a reliable segment.</span>`);
+  }
+
+  // Silhouette commentary
+  if (sil >= 0.5) {
+    parts.push(`<strong>Silhouette: ${sil.toFixed(3)}</strong> — strong separation. Guests fit neatly into their assigned clusters.`);
+  } else if (sil >= 0.25) {
+    parts.push(`<strong>Silhouette: ${sil.toFixed(3)}</strong> — reasonable separation. Some guests sit between clusters, but the overall structure holds.`);
+  } else {
+    parts.push(`<strong>Silhouette: ${sil.toFixed(3)}</strong> — weak separation. Clusters overlap substantially. This doesn't mean the segments are useless — but boundaries are fuzzy.`);
+  }
+
+  // Cluster profiles for k=3,4,5 — describe each cluster's standout traits
+  if (currentK >= 3 && currentK <= 5) {
+    parts.push('<strong>Cluster profiles</strong> (based on all 5 variables):');
+    for (let c = 0; c < currentK; c++) {
+      const zc = result.centroids[c];
+      // Find top 2 standout variables
+      const ranked = zc.map((v, i) => ({ idx: i, z: v })).sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
+      const traits = ranked.slice(0, 2).map(r => {
+        const dir = r.z > 0 ? '↑' : '↓';
+        return `${dir} ${VAR_SHORT[r.idx]}`;
+      });
+      parts.push(`<span style="color:${CLUSTER_BORDERS[c]}; font-weight:bold;">Cluster ${c + 1}</span> (${sizes[c]} guests): ${traits.join(', ')}`);
+    }
+  }
+
+  text.innerHTML = parts.join('<br><br>');
+}
+
+function updateAll() {
+  createScatterChart();
+  updateElbow();
+  updateSilhouette();
+  updateClusterCards();
+  updateInterpretation();
+}
+
+// ═══════════════════════════════════════════════════════
+// EVENT HANDLERS
+// ═══════════════════════════════════════════════════════
+
+function setK(k) {
+  currentK = k;
+  document.querySelectorAll('.k-btn').forEach(btn => btn.classList.remove('active'));
+  document.getElementById('k' + k).classList.add('active');
+  updateAll();
+}
+
+function runClustering() {
+  // Re-run k-means for current k (fresh randomness)
+  const result = bestOfRuns(Z_GUESTS, currentK, 5);
+  result.silhouette = computeSilhouette(Z_GUESTS, result.assignments, currentK);
+  result.rawCentroids = result.centroids.map(c =>
+    c.map((v, i) => v * stds[i] + means[i])
+  );
+  result.sizes = new Array(currentK).fill(0);
+  for (const a of result.assignments) result.sizes[a]++;
+  allResults[currentK] = result;
+
+  // Visual feedback on button
+  const btn = document.getElementById('runBtn');
+  btn.textContent = '✓ Done';
+  btn.style.background = '#166534';
+  setTimeout(() => { btn.textContent = '▶ Run K-Means'; btn.style.background = '#E07A5F'; }, 800);
+
+  updateAll();
+}
+
+// ═══════════════════════════════════════════════════════
+// INITIALIZE
+// ═══════════════════════════════════════════════════════
+
+updateAll();
+</script>
+</body>
+</html>
